@@ -315,6 +315,7 @@ db_launch:
 - (state, end_date)
 - (searchQueries, state)
 - (state, name_prefixes CONTAINS, last_name) — name search, defined in firestore-indexes-full-name-lower.json
+- (state, name_prefixes CONTAINS, last_name DESC) — name search sorted Z→A
 
 statistics_per_agency:
 - (state, name)

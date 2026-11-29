@@ -12,38 +12,34 @@ A web application for searching and exploring police officer employment records,
 
 ## Tech Stack
 
-- **Framework**: Next.js 14 with App Router
+- **Framework**: Next.js 15 (App Router) with React 19
 - **Database**: Firebase Firestore
-- **Authentication**: Firebase Auth
 - **Styling**: SCSS Modules + Tailwind CSS
-- **Hosting**: Firebase Hosting
-- **Analytics**: Firebase Analytics
+- **Hosting**: Firebase Hosting, with server-side rendering in a Cloud Function (Node.js 22)
+- **Analytics**: Google Analytics 4 (see `README-ANALYTICS.md`)
 
 ## Prerequisites
 
-- Node.js 18.17 or later
-- npm or yarn
-- Firebase CLI (`npm install -g firebase-tools`)
-- A Firebase project with Firestore and Authentication enabled
+- Node.js 22 (the version the server function runs on; set in `package.json` `engines`)
+- npm
+- Firebase CLI (`npm install -g firebase-tools`), logged in with access to the `police-index` project
+- For the data scripts and benchmarks: the Firebase service account key as `firebase-service-account.json` in the repo root (git-ignored), or its JSON in `FIREBASE_SERVICE_ACCOUNT`
 
 ## Installation
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/your-username/national-police-index.git
+git clone https://github.com/National-Police-Index/national-police-index.git
 cd national-police-index
 ```
 
 2. Install dependencies:
 ```bash
-npm install
+npm install --legacy-peer-deps
 ```
+(`--legacy-peer-deps` because `@eslint/js` 10 expects eslint 10 and the repo pins eslint 9.)
 
-3. Set up environment variables:
-```bash
-cp .env.example .env.local
-```
-Then edit `.env.local` with your Firebase configuration.
+3. Create `.env.local` with the variables listed under [Environment Variables](#environment-variables).
 
 ## Available Scripts
 
@@ -138,7 +134,7 @@ npx tsx benchmark/verifySearchRecall.ts $STATE --seed=random
 
 **Known limitations:**
 - `scripts/normalizeDatesByState.ts` refuses `kansas` and `arizona`.
-- Agency statistics are keyed by agency name alone, so same-named agencies in different states share one `statistics_per_agency` record.
+- Agency statistics are stored under a document ID built from the agency name alone, so same-named agencies in different states share one `statistics_per_agency` record: each state's run counts its own officers, but the last run overwrites the other's. See `docs/todo/TODO.md`.
 
 ### Search test suites
 
@@ -149,37 +145,16 @@ The search tests are state-agnostic: every state, California included, runs the 
 
 ## Firebase Deployment
 
-1. Login to Firebase:
+Nothing deploys automatically: merging to `main` only runs the search tests. Deploy by hand from an up-to-date `main`:
+
 ```bash
-firebase login
+git checkout main && git pull
+firebase deploy --only hosting --project=police-index
 ```
 
-2. Initialize Firebase project:
-```bash
-firebase init
-```
-Select the following options:
-- Hosting
-- Use an existing project
-- Select your Firebase project
-- Use `out` as the public directory
-- Configure as single-page app: No
-- Set up automatic builds: No
+This builds the Next.js app and deploys both the static files (Firebase Hosting) and the server-side rendering function `ssrpoliceindex` (Cloud Functions, `us-central1`). It takes about 10 minutes. The function's Node.js version comes from `engines.node` in `package.json`; when Google retires that version, deploys fail until it's raised.
 
-3. Build the Next.js app:
-```bash
-npm run build
-```
-
-4. Export the static files:
-```bash
-next export
-```
-
-5. Deploy to Firebase:
-```bash
-firebase deploy
-```
+Firestore indexes are not deployed from this repo; they live in the Firebase console. Add a new composite index with `gcloud firestore indexes composite create` rather than `firebase deploy --only firestore:indexes`, which can delete indexes missing from a local file.
 
 ## Environment Variables
 
@@ -193,7 +168,10 @@ NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_storage_bucket
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_messaging_sender_id
 NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
 NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=your_measurement_id
+NEXT_PUBLIC_GA_TRACKING_ID=G-XXXXXXXXXX
 ```
+
+CI (`.github/workflows/search-tests.yml`) reads the six `NEXT_PUBLIC_FIREBASE_*` values from repository secrets.
 
 ## Contributing
 
